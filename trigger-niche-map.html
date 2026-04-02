@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Trigger–Niche Relationship Map</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f0f2f8;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+
+  header {
+    text-align: center;
+    padding: 14px 20px 7px;
+    background: #fff;
+    border-bottom: 1px solid #e0e4ef;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    flex-shrink: 0;
+  }
+
+  header h1 {
+    font-size: 18px;
+    color: #1a1f3c;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+
+  header p {
+    font-size: 12px;
+    color: #888;
+    margin-top: 3px;
+  }
+
+  .legend {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 28px;
+    padding: 7px 0 6px;
+    background: #fff;
+    border-bottom: 1px solid #e0e4ef;
+    flex-shrink: 0;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #444;
+    font-weight: 500;
+  }
+
+  .legend-circle {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 2px solid white;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.15);
+  }
+
+  .legend-badge {
+    font-size: 10px;
+    background: #f0f2f8;
+    color: #888;
+    border-radius: 4px;
+    padding: 2px 7px;
+    margin-left: 4px;
+  }
+
+  /* ── Main content area ── */
+  #wrapper {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  #chart-area {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #chart {
+    display: block;
+  }
+
+  /* ── Right info panel ── */
+  #info-panel {
+    width: 290px;
+    flex-shrink: 0;
+    background: #fff;
+    border-left: 1px solid #e0e4ef;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: none;
+  }
+
+  #panel-header {
+    padding: 16px 18px 12px;
+    border-bottom: 1px solid #f0f2f8;
+    flex-shrink: 0;
+  }
+
+  #panel-tag {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: #3b5bdb;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  #panel-tag::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #3b5bdb;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  #panel-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #1a1f3c;
+    line-height: 1.35;
+  }
+
+  #panel-body {
+    padding: 14px 18px;
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  #panel-description {
+    font-size: 12.5px;
+    color: #4a4f6a;
+    line-height: 1.7;
+    margin-bottom: 16px;
+  }
+
+  #panel-niches-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: #aaa;
+    margin-bottom: 8px;
+  }
+
+  #panel-niches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .niche-chip {
+    background: #fff4e6;
+    color: #c45d00;
+    border: 1px solid #ffd8a8;
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  /* Default / empty state */
+  #panel-empty {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow-y: auto;
+    padding: 0;
+  }
+
+  .guide-section {
+    padding: 14px 18px;
+    border-bottom: 1px solid #f0f2f8;
+  }
+
+  .guide-section:last-child {
+    border-bottom: none;
+  }
+
+  .guide-section-tag {
+    font-size: 9.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .guide-section-tag.blue  { color: #3b5bdb; }
+  .guide-section-tag.green { color: #2f9e44; }
+  .guide-section-tag.grey  { color: #868e96; }
+
+  .guide-section-tag .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  .guide-section h3 {
+    font-size: 13px;
+    font-weight: 700;
+    color: #1a1f3c;
+    margin-bottom: 7px;
+    line-height: 1.3;
+  }
+
+  .guide-section p {
+    font-size: 11.5px;
+    color: #4a4f6a;
+    line-height: 1.7;
+    margin-bottom: 8px;
+  }
+
+  .guide-section p:last-child { margin-bottom: 0; }
+
+  .how-to-list {
+    list-style: none;
+    margin: 0; padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .how-to-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 11.5px;
+    color: #4a4f6a;
+    line-height: 1.55;
+  }
+
+  .how-to-list li .step-icon {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    margin-top: 1px;
+  }
+
+  .step-icon.blue   { background: #e8ecff; color: #3b5bdb; }
+  .step-icon.orange { background: #fff4e6; color: #e67700; }
+
+  .api-step-list {
+    list-style: none;
+    margin: 6px 0 0; padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    counter-reset: api-steps;
+  }
+
+  .api-step-list li {
+    counter-increment: api-steps;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 11px;
+    color: #4a4f6a;
+    line-height: 1.55;
+  }
+
+  .api-step-list li::before {
+    content: counter(api-steps);
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: #e8f5e9;
+    color: #2f9e44;
+    font-size: 9.5px;
+    font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .code-chip {
+    display: inline-block;
+    background: #f1f3f5;
+    color: #495057;
+    font-family: 'Courier New', monospace;
+    font-size: 10px;
+    border-radius: 4px;
+    padding: 1px 5px;
+    margin: 1px 1px;
+    border: 1px solid #dee2e6;
+  }
+
+  .panel-intro-banner {
+    background: linear-gradient(135deg, #3b5bdb 0%, #2f4ac4 100%);
+    padding: 16px 18px;
+    flex-shrink: 0;
+  }
+
+  .panel-intro-banner h2 {
+    font-size: 14px;
+    color: white;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .panel-intro-banner p {
+    font-size: 11px;
+    color: rgba(255,255,255,0.75);
+    line-height: 1.5;
+  }
+
+  #panel-content { display: none; height: 100%; flex-direction: column; }
+  #panel-content.visible { display: flex; }
+  #panel-empty.hidden { display: none; }
+
+  /* ── Graph styles ── */
+  .link {
+    stroke: #c5cae9;
+    stroke-opacity: 0.5;
+    stroke-width: 1.5;
+    transition: stroke-opacity 0.2s, stroke-width 0.2s;
+  }
+
+  .link.highlighted {
+    stroke-opacity: 0.9;
+    stroke-width: 2.5;
+  }
+
+  .link.dimmed {
+    stroke-opacity: 0.04;
+  }
+
+  .node { cursor: pointer; }
+
+  .node.dimmed circle { opacity: 0.12; }
+  .node.dimmed text  { opacity: 0.08; }
+
+  .node-label {
+    font-size: 10px;
+    fill: #2d2d2d;
+    pointer-events: none;
+    text-anchor: middle;
+    font-weight: 500;
+  }
+
+  .node-label.trigger-label {
+    font-size: 9.5px;
+    fill: #1a1f3c;
+  }
+
+  /* Floating tooltip — only used for niche nodes now */
+  #tooltip {
+    position: fixed;
+    background: white;
+    border: 1px solid #e0e4ef;
+    border-radius: 10px;
+    padding: 11px 15px;
+    font-size: 12px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+    pointer-events: none;
+    display: none;
+    max-width: 220px;
+    z-index: 100;
+  }
+
+  #tooltip h3 {
+    font-size: 13px;
+    color: #1a1f3c;
+    margin-bottom: 5px;
+    font-weight: 700;
+  }
+
+  #tooltip .tt-type {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #e67700;
+    margin-bottom: 4px;
+  }
+
+  #tooltip ul {
+    list-style: none;
+    margin: 0; padding: 0;
+  }
+
+  #tooltip ul li {
+    color: #555;
+    line-height: 1.7;
+    font-size: 11.5px;
+    padding-left: 10px;
+    position: relative;
+  }
+
+  #tooltip ul li::before {
+    content: '•';
+    position: absolute;
+    left: 0;
+    color: #aaa;
+  }
+
+  #instructions {
+    position: fixed;
+    bottom: 14px;
+    left: 16px;
+    background: white;
+    border-radius: 8px;
+    padding: 8px 13px;
+    font-size: 11px;
+    color: #888;
+    border: 1px solid #e0e4ef;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Trigger Source → Niche Relationship Map</h1>
+  <p>Hover over a trigger (blue) to see its explanation · Hover a niche (orange) to see connected triggers · Drag to rearrange</p>
+</header>
+
+<div class="legend">
+  <div class="legend-item">
+    <div class="legend-circle" style="background:#3b5bdb"></div>
+    Trigger Source
+    <span class="legend-badge">14 sources</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-circle" style="background:#f08c00"></div>
+    Niche
+    <span class="legend-badge">35 niches</span>
+  </div>
+  <div class="legend-item" style="color:#bbb; font-size:11px;">
+    Node size = number of connections
+  </div>
+</div>
+
+<div id="wrapper">
+  <div id="chart-area">
+    <svg id="chart"></svg>
+  </div>
+
+  <div id="info-panel">
+    <!-- Default guide state -->
+    <div id="panel-empty">
+
+      <div class="panel-intro-banner">
+        <h2>Lead Generation Trigger Map</h2>
+        <p>A live reference tool for identifying which free public data sources generate the freshest leads, and which niches they serve.</p>
+      </div>
+
+      <div class="guide-section">
+        <div class="guide-section-tag blue"><span class="dot" style="background:#3b5bdb"></span>What are Trigger Sources?</div>
+        <h3>Publicly available signals of business activity</h3>
+        <p>Trigger sources are free, structured data feeds published by government bodies and public registries. Each one captures a specific business event — such as a company being incorporated, a planning application being approved, or a new food business registering.</p>
+        <p>Unlike static lead databases that go stale over time, trigger-based leads are created at the exact moment a business need arises — making them inherently fresh and high-intent.</p>
+      </div>
+
+      <div class="guide-section">
+        <div class="guide-section-tag grey"><span class="dot" style="background:#868e96"></span>How to Use This Map</div>
+        <h3>Explore connections between triggers and niches</h3>
+        <ul class="how-to-list">
+          <li>
+            <span class="step-icon blue">●</span>
+            <span>Hover a <strong>blue trigger node</strong> to see its full explanation and which niches it feeds leads into — this panel will update with the details.</span>
+          </li>
+          <li>
+            <span class="step-icon orange">●</span>
+            <span>Hover an <strong>orange niche node</strong> to see a tooltip listing all the trigger sources that feed leads into that niche.</span>
+          </li>
+          <li>
+            <span class="step-icon blue">⇲</span>
+            <span><strong>Drag any node</strong> to rearrange the map. Larger nodes have more connections and are the most versatile sources or niches.</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="guide-section">
+        <div class="guide-section-tag green"><span class="dot" style="background:#2f9e44"></span>Setting Up API Triggers → Supabase</div>
+        <h3>Automating lead capture into your database</h3>
+        <p>Each trigger source has a free public API or structured data feed. Using an automation tool like <strong>n8n</strong>, you can build a daily workflow for each trigger that pipes fresh leads directly into your Supabase database.</p>
+        <p><strong>How each workflow runs:</strong></p>
+        <ol class="api-step-list">
+          <li>A <strong>scheduled trigger</strong> fires daily (e.g. 6am) in n8n — one workflow per trigger source.</li>
+          <li>An <strong>HTTP Request node</strong> calls the relevant public API — e.g. <span class="code-chip">api.company-information.service.gov.uk</span> for Companies House, <span class="code-chip">api.food.gov.uk</span> for the FSA, or <span class="code-chip">www.contractsfinder.service.gov.uk/api</span> for Contracts Finder.</li>
+          <li>A <strong>filter node</strong> narrows results by SIC code, region, date range, or sector — so only relevant, fresh entries pass through.</li>
+          <li>A <strong>deduplication check</strong> queries Supabase to skip any lead already in the database.</li>
+          <li>New leads are <strong>inserted into Supabase</strong> with a timestamp, source tag, niche tag, and freshness score. Supabase's real-time layer then instantly surfaces them to your client-facing app.</li>
+          <li>Leads older than <strong>6 months</strong> are automatically archived or deleted on a separate scheduled clean-up workflow — keeping your database fresh by design.</li>
+        </ol>
+      </div>
+
+    </div>
+
+    <!-- Populated state -->
+    <div id="panel-content">
+      <div id="panel-header">
+        <div id="panel-tag">Trigger Source</div>
+        <div id="panel-title"></div>
+      </div>
+      <div id="panel-body">
+        <p id="panel-description"></p>
+        <div id="panel-niches-label">Serves these niches</div>
+        <div id="panel-niches"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="tooltip"></div>
+<div id="instructions">🖱 Hover to explore · Drag to rearrange</div>
+
+<script>
+const triggerDescriptions = {
+  "t0": "Companies House publishes every new UK business registration daily via a free API. Each record includes the company name, registered address, SIC industry code, and director details. A freshly incorporated business needs almost every service from day one — accounting, insurance, legal, banking, software, and marketing — making these among the freshest and highest-intent leads available.",
+  "t1": "When a new director is appointed at an existing company, Companies House logs it publicly via the same free API. Leadership changes signal restructuring, growth, or a strategic shift. New decision-makers are far more likely to review existing supplier relationships and be open to fresh pitches than an established team in a steady state.",
+  "t2": "Local councils publish approved planning applications as open data, many via structured feeds or APIs. The moment permission is granted, a project moves from intention to active spending — on builders, architects, materials, insurance, and project management. This trigger captures leads at the precise moment budget decisions begin, before most competitors are even aware.",
+  "t3": "Alcohol and entertainment licence applications are published publicly by local councils as part of the statutory consultation process. This signals a new bar, restaurant, hotel, or events venue is opening — often weeks before it appears anywhere else publicly. These businesses need fit-out contractors, POS systems, staffing agencies, and specialist hospitality insurance from the outset.",
+  "t4": "Every new food business in the UK must register with their local authority, and the Food Standards Agency publishes this data openly. It captures restaurants, takeaways, caterers, and food producers at the point of launch — before they have established supplier relationships. These businesses need equipment, packaging, accounting, and insurance from day one.",
+  "t5": "Public job listings on platforms like Indeed and Reed reveal company intent in real time at no cost. A business hiring salespeople is scaling its revenue team; hiring an HR manager signals headcount growth; hiring a Finance Director signals maturity. The job title itself acts as a buying signal for specific services, allowing highly targeted outreach.",
+  "t6": "The UK Government publishes every public sector contract award on Contracts Finder via a free API. When a business wins a government contract, they often need to scale rapidly to deliver — taking on staff, buying equipment, securing appropriate insurance, and upgrading IT infrastructure. The award is the trigger; the business is immediately in growth mode.",
+  "t7": "The London Gazette publishes legally required notices daily, including insolvency petitions, winding-up orders, and company striking-off notices. These distressed-business signals are time-sensitive and highly relevant to specialist service providers such as insolvency practitioners, debt advisors, legal firms, and commercial property agents who handle distressed assets.",
+  "t8": "When a business files a trademark with the UK Intellectual Property Office, it is published in a searchable public journal. A trademark filing signals they are launching something new — a product, brand, or service line. These businesses are typically in an active investment phase and need marketing, branding, legal support, web development, and often manufacturing or PR services.",
+  "t9": "New campaigns on platforms like Kickstarter, Seedrs, and Crowdcube are publicly listed the moment they go live. A business running a crowdfunding campaign is at an inflection point — actively seeking growth capital and in need of marketing, legal, fulfilment, accounting, and manufacturing support to deliver on their campaign promises.",
+  "t10": "The Care Quality Commission and Ofsted both publish new registrations for care providers and childcare settings as open data upon approval. These are heavily regulated new entrants with clear, immediate service needs — specialist insurance, staffing agencies, compliance software, healthcare equipment, and social care support services.",
+  "t11": "The Financial Conduct Authority publishes every newly authorised firm on its public register. A newly regulated business has just cleared a major compliance hurdle and is about to begin trading — creating immediate demand for professional indemnity insurance, compliance technology, marketing services, and financial services infrastructure.",
+  "t12": "Google's Ad Transparency Centre reveals which businesses are running ads and when they first started. A company appearing for the first time in a niche is actively investing in growth, which signals budget and commercial intent. These businesses are highly receptive to complementary services like SEO, CRM tools, and B2B lead generation.",
+  "t13": "HM Land Registry publishes commercial property transaction data as open data. A business buying or leasing new commercial premises is launching, relocating, or expanding — triggering a cascade of immediate needs including IT and telecoms setup, fit-out and furniture, insurance, and finance. The transaction is the clearest possible signal of imminent spend."
+};
+
+const triggers = [
+  { id: "t0",  label: "Companies House\nNew Incorporations",    type: "trigger" },
+  { id: "t1",  label: "Companies House\nDirector Appointments", type: "trigger" },
+  { id: "t2",  label: "Planning Permission\nApprovals",         type: "trigger" },
+  { id: "t3",  label: "Premises License\nApplications",         type: "trigger" },
+  { id: "t4",  label: "FSA New\nRegistrations",                 type: "trigger" },
+  { id: "t5",  label: "Job Posting\nMonitoring",                type: "trigger" },
+  { id: "t6",  label: "Contracts Finder",                       type: "trigger" },
+  { id: "t7",  label: "The Gazette\nOfficial Notices",          type: "trigger" },
+  { id: "t8",  label: "IPO Trademark\nFilings",                 type: "trigger" },
+  { id: "t9",  label: "Crowdfunding\nCampaign Launches",        type: "trigger" },
+  { id: "t10", label: "CQC & Ofsted\nRegistrations",            type: "trigger" },
+  { id: "t11", label: "FCA New\nAuthorisations",                type: "trigger" },
+  { id: "t12", label: "Google Ads\nTransparency Centre",        type: "trigger" },
+  { id: "t13", label: "Commercial Property\nTransactions",      type: "trigger" },
+];
+
+const niches = [
+  { id: "n_accounting",    label: "Accounting",            type: "niche" },
+  { id: "n_insurance",     label: "Insurance",             type: "niche" },
+  { id: "n_legal",         label: "Legal",                 type: "niche" },
+  { id: "n_banking",       label: "Banking",               type: "niche" },
+  { id: "n_software",      label: "Software & SaaS",       type: "niche" },
+  { id: "n_marketing",     label: "Marketing",             type: "niche" },
+  { id: "n_hr",            label: "HR & People",           type: "niche" },
+  { id: "n_b2b",           label: "B2B Sales",             type: "niche" },
+  { id: "n_finance",       label: "Finance",               type: "niche" },
+  { id: "n_construction",  label: "Construction",          type: "niche" },
+  { id: "n_architecture",  label: "Architecture",          type: "niche" },
+  { id: "n_buildmat",      label: "Building Materials",    type: "niche" },
+  { id: "n_projmgmt",      label: "Project Management",    type: "niche" },
+  { id: "n_hospitality",   label: "Hospitality",           type: "niche" },
+  { id: "n_food",          label: "Food & Beverage",       type: "niche" },
+  { id: "n_staffing",      label: "Staffing",              type: "niche" },
+  { id: "n_fitout",        label: "Fit-out",               type: "niche" },
+  { id: "n_equipment",     label: "Equipment & Packaging", type: "niche" },
+  { id: "n_recruitment",   label: "Recruitment",           type: "niche" },
+  { id: "n_training",      label: "Training",              type: "niche" },
+  { id: "n_logistics",     label: "Logistics",             type: "niche" },
+  { id: "n_it",            label: "IT & Technology",       type: "niche" },
+  { id: "n_insolvency",    label: "Insolvency & Debt",     type: "niche" },
+  { id: "n_property",      label: "Commercial Property",   type: "niche" },
+  { id: "n_branding",      label: "Branding",              type: "niche" },
+  { id: "n_webdev",        label: "Web Development",       type: "niche" },
+  { id: "n_pr",            label: "PR & Comms",            type: "niche" },
+  { id: "n_manufacturing", label: "Manufacturing",         type: "niche" },
+  { id: "n_fulfilment",    label: "Fulfilment",            type: "niche" },
+  { id: "n_healthcare",    label: "Healthcare",            type: "niche" },
+  { id: "n_socialcare",    label: "Social Care",           type: "niche" },
+  { id: "n_compliance",    label: "Compliance Tech",       type: "niche" },
+  { id: "n_finserv",       label: "Financial Services",    type: "niche" },
+  { id: "n_seo",           label: "SEO & Digital",         type: "niche" },
+  { id: "n_profserv",      label: "Professional Services", type: "niche" },
+];
+
+const rawLinks = [
+  ["t0","n_accounting"],["t0","n_insurance"],["t0","n_legal"],
+  ["t0","n_banking"],["t0","n_software"],["t0","n_marketing"],["t0","n_hr"],
+  ["t1","n_b2b"],["t1","n_software"],["t1","n_insurance"],
+  ["t1","n_finance"],["t1","n_profserv"],
+  ["t2","n_construction"],["t2","n_architecture"],["t2","n_buildmat"],
+  ["t2","n_insurance"],["t2","n_projmgmt"],
+  ["t3","n_hospitality"],["t3","n_insurance"],["t3","n_staffing"],["t3","n_fitout"],
+  ["t4","n_food"],["t4","n_equipment"],["t4","n_insurance"],["t4","n_accounting"],
+  ["t5","n_recruitment"],["t5","n_hr"],["t5","n_finance"],
+  ["t5","n_training"],["t5","n_software"],
+  ["t6","n_recruitment"],["t6","n_finance"],["t6","n_insurance"],
+  ["t6","n_logistics"],["t6","n_it"],
+  ["t7","n_insolvency"],["t7","n_legal"],["t7","n_property"],
+  ["t8","n_marketing"],["t8","n_branding"],["t8","n_legal"],
+  ["t8","n_webdev"],["t8","n_pr"],["t8","n_manufacturing"],
+  ["t9","n_marketing"],["t9","n_legal"],["t9","n_fulfilment"],
+  ["t9","n_accounting"],["t9","n_manufacturing"],["t9","n_pr"],
+  ["t10","n_healthcare"],["t10","n_socialcare"],["t10","n_insurance"],
+  ["t10","n_staffing"],["t10","n_compliance"],
+  ["t11","n_finserv"],["t11","n_compliance"],["t11","n_insurance"],["t11","n_marketing"],
+  ["t12","n_marketing"],["t12","n_seo"],["t12","n_b2b"],["t12","n_software"],
+  ["t13","n_property"],["t13","n_insurance"],["t13","n_it"],
+  ["t13","n_fitout"],["t13","n_finance"],
+];
+
+// Build lookup for niches by trigger
+const nichesByTrigger = {};
+rawLinks.forEach(([s, t]) => {
+  if (!nichesByTrigger[s]) nichesByTrigger[s] = [];
+  nichesByTrigger[s].push(t);
+});
+
+// Build niche label lookup
+const nicheLabelMap = {};
+niches.forEach(n => { nicheLabelMap[n.id] = n.label; });
+
+const connectionCount = {};
+rawLinks.forEach(([s, t]) => {
+  connectionCount[s] = (connectionCount[s] || 0) + 1;
+  connectionCount[t] = (connectionCount[t] || 0) + 1;
+});
+
+const nodes = [...triggers, ...niches];
+const links = rawLinks.map(([s, t]) => ({ source: s, target: t }));
+
+const chartArea  = document.getElementById("chart-area");
+const infoPanel  = document.getElementById("info-panel");
+const panelEmpty   = document.getElementById("panel-empty");
+const panelContent = document.getElementById("panel-content");
+const panelTitle   = document.getElementById("panel-title");
+const panelDesc    = document.getElementById("panel-description");
+const panelNiches  = document.getElementById("panel-niches");
+
+function getChartSize() {
+  return {
+    w: chartArea.clientWidth,
+    h: chartArea.clientHeight
+  };
+}
+
+const { w: width, h: height } = getChartSize();
+
+const svg = d3.select("#chart")
+  .attr("width",  width)
+  .attr("height", height);
+
+// Gradient defs
+const defs = svg.append("defs");
+
+const grad = defs.append("radialGradient").attr("id","trigger-grad")
+  .attr("cx","50%").attr("cy","35%").attr("r","60%");
+grad.append("stop").attr("offset","0%").attr("stop-color","#6b8ef6");
+grad.append("stop").attr("offset","100%").attr("stop-color","#2f4ac4");
+
+const grad2 = defs.append("radialGradient").attr("id","niche-grad")
+  .attr("cx","50%").attr("cy","35%").attr("r","60%");
+grad2.append("stop").attr("offset","0%").attr("stop-color","#ffc266");
+grad2.append("stop").attr("offset","100%").attr("stop-color","#d96c00");
+
+const shadowFilter = defs.append("filter").attr("id","shadow");
+shadowFilter.append("feDropShadow")
+  .attr("dx","0").attr("dy","1").attr("stdDeviation","3")
+  .attr("flood-color","rgba(0,0,0,0.18)");
+
+function nodeRadius(d) {
+  const count = connectionCount[d.id] || 1;
+  if (d.type === "trigger") return Math.max(22, Math.min(32, 16 + count * 2));
+  return Math.max(14, Math.min(22, 10 + count * 2.5));
+}
+
+const simulation = d3.forceSimulation(nodes)
+  .force("link",      d3.forceLink(links).id(d => d.id).distance(100).strength(0.6))
+  .force("charge",    d3.forceManyBody().strength(-280))
+  .force("center",    d3.forceCenter(width / 2, height / 2))
+  .force("collision", d3.forceCollide(d => nodeRadius(d) + 18));
+
+const linkEl = svg.append("g")
+  .selectAll("line")
+  .data(links)
+  .join("line")
+  .attr("class", "link")
+  .attr("stroke", d => {
+    const src = typeof d.source === "object" ? d.source.id : d.source;
+    return src.startsWith("t") ? "#7c9ee8" : "#f0a050";
+  });
+
+const nodeEl = svg.append("g")
+  .selectAll("g")
+  .data(nodes)
+  .join("g")
+  .attr("class", "node")
+  .call(d3.drag()
+    .on("start", dragstarted)
+    .on("drag",  dragged)
+    .on("end",   dragended));
+
+nodeEl.append("circle")
+  .attr("r",      d => nodeRadius(d))
+  .attr("fill",   d => d.type === "trigger" ? "url(#trigger-grad)" : "url(#niche-grad)")
+  .attr("stroke", "white")
+  .attr("stroke-width", d => d.type === "trigger" ? 2.5 : 2)
+  .attr("filter","url(#shadow)");
+
+nodeEl.each(function(d) {
+  const g = d3.select(this);
+  const r = nodeRadius(d);
+  const lines = d.label.split('\n');
+  const lineH = 10;
+  const startY = r + 7;
+  const txt = g.append("text")
+    .attr("class", "node-label" + (d.type === "trigger" ? " trigger-label" : ""))
+    .attr("text-anchor", "middle");
+  lines.forEach((line, i) => {
+    txt.append("tspan").attr("x", 0).attr("y", startY + i * lineH).text(line);
+  });
+});
+
+// ── Panel helpers ──
+function showPanel(d) {
+  panelEmpty.classList.add("hidden");
+  panelContent.classList.add("visible");
+
+  panelTitle.textContent = d.label.replace('\n', ' ');
+  panelDesc.textContent  = triggerDescriptions[d.id] || "";
+
+  const linkedNiches = nichesByTrigger[d.id] || [];
+  panelNiches.innerHTML = linkedNiches
+    .map(nid => `<span class="niche-chip">${nicheLabelMap[nid] || nid}</span>`)
+    .join('');
+}
+
+function hidePanel() {
+  panelContent.classList.remove("visible");
+  panelEmpty.classList.remove("hidden");
+}
+
+// ── Floating tooltip (for niche nodes) ──
+const tooltip = document.getElementById("tooltip");
+
+function positionTooltip(event) {
+  let x = event.clientX + 16;
+  let y = event.clientY - 10;
+  if (x + 230 > window.innerWidth)  x = event.clientX - 240;
+  if (y + 180 > window.innerHeight) y = event.clientY - 160;
+  tooltip.style.left = x + "px";
+  tooltip.style.top  = y + "px";
+}
+
+// ── Hover interactions ──
+nodeEl
+  .on("mouseover", function(event, d) {
+    const connectedIds  = new Set([d.id]);
+    const connectedLinks = [];
+
+    links.forEach(l => {
+      const sid = typeof l.source === "object" ? l.source.id : l.source;
+      const tid = typeof l.target === "object" ? l.target.id : l.target;
+      if (sid === d.id) { connectedIds.add(tid); connectedLinks.push(l); }
+      if (tid === d.id) { connectedIds.add(sid); connectedLinks.push(l); }
+    });
+
+    nodeEl.classed("dimmed", n => !connectedIds.has(n.id));
+    linkEl
+      .classed("highlighted", l => connectedLinks.includes(l))
+      .classed("dimmed",      l => !connectedLinks.includes(l));
+
+    if (d.type === "trigger") {
+      showPanel(d);
+      tooltip.style.display = "none";
+    } else {
+      // Show floating tooltip for niche nodes
+      const connected = nodes.filter(n => connectedIds.has(n.id) && n.id !== d.id);
+      tooltip.style.display = "block";
+      tooltip.innerHTML = `
+        <div class="tt-type">Niche</div>
+        <h3>${d.label}</h3>
+        <p style="font-size:10px;color:#aaa;margin-bottom:5px;">Fed by these triggers:</p>
+        <ul>${connected.map(n => `<li>${n.label.replace('\n',' ')}</li>`).join('')}</ul>
+      `;
+      positionTooltip(event);
+    }
+  })
+  .on("mousemove", function(event, d) {
+    if (d.type === "niche") positionTooltip(event);
+  })
+  .on("mouseout", function() {
+    nodeEl.classed("dimmed", false);
+    linkEl.classed("highlighted", false).classed("dimmed", false);
+    tooltip.style.display = "none";
+    hidePanel();
+  });
+
+simulation.on("tick", () => {
+  const { w, h } = getChartSize();
+  linkEl
+    .attr("x1", d => d.source.x)
+    .attr("y1", d => d.source.y)
+    .attr("x2", d => d.target.x)
+    .attr("y2", d => d.target.y);
+
+  nodeEl.attr("transform", d => {
+    d.x = Math.max(40, Math.min(w - 40, d.x));
+    d.y = Math.max(40, Math.min(h - 40, d.y));
+    return `translate(${d.x},${d.y})`;
+  });
+});
+
+function dragstarted(event, d) {
+  if (!event.active) simulation.alphaTarget(0.3).restart();
+  d.fx = d.x; d.fy = d.y;
+}
+function dragged(event, d) {
+  d.fx = event.x; d.fy = event.y;
+}
+function dragended(event, d) {
+  if (!event.active) simulation.alphaTarget(0);
+  d.fx = null; d.fy = null;
+}
+</script>
+</body>
+</html>
